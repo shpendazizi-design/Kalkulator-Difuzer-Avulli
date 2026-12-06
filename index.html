@@ -107,7 +107,7 @@ var DEV=[["OY-5",0.0011],["OS-5",0.0011],["OQ499",0.0015],["S300",0.0023],["G500
 var $=function(i){return document.getElementById(i)};
 var days=7;
 var CYC={"At150":170,"At200":170,"AT400":170,"AT500":170,"Mood 2.0":60};
-var STEP={"At150":1,"At200":1,"AT400":1,"AT500":1};
+var STEP={"At150":[15,10,1,10,25,1],"At200":[15,10,1,10,25,1],"AT400":[15,10,1,10,25,1],"AT500":[20,70,5,5,600,-1]};
 var dev=$("dev");
 DEV.forEach(function(d,i){var o=document.createElement("option");o.value=i;o.textContent=d[0];dev.appendChild(o)});
 
@@ -129,10 +129,24 @@ function calc(){
   var shownOn=over?win:on, shownOff=over?0:off;
   var p=shownOn/win*100;
   var cOn=cyc*p/100,cOff=cyc-cOn;
-  var stepped=!!STEP[DEV[dev.value][0]],rOn=Math.round(cOn),need=cOn;
-  if(stepped){rOn=Math.min(25,Math.max(5,Math.round(cOn/5)*5));p=rOn/cyc*100;shownOn=win*p/100;shownOff=win-shownOn;}
-  $("resTitle").textContent="Çdo cikël prej "+num(cyc)+" sekondash";
-  $("onS").textContent=num(rOn);$("offS").textContent=num(cyc-rOn);
+  var stepped=!!STEP[DEV[dev.value][0]],rOn=Math.round(cOn),rOff=cyc-rOn,need=cOn;
+  $("cyc").disabled=stepped;
+  if(stepped){
+    var cands=[],minE=1e12;
+    var cf=STEP[DEV[dev.value][0]];for(var k=cf[0];k<=cf[4];k+=cf[2]){for(var o=cf[1];o<=160;o+=cf[3]){
+      var e=Math.abs(k/(k+o)*win*workDays*rate-ml);
+      cands.push([k,o,e]);if(e<minE)minE=e;
+    }}
+    var tol=minE+ml*0.005,pick=null;
+    cands.forEach(function(c){
+      if(c[2]>tol)return;
+      if(!pick||(cf[5]>0?c[0]>pick[0]:c[0]<pick[0])||(c[0]===pick[0]&&c[2]<pick[2]))pick=c;
+    });
+    rOn=pick[0];rOff=pick[1];
+    p=rOn/(rOn+rOff)*100;shownOn=win*p/100;shownOff=win-shownOn;
+  }
+  $("resTitle").textContent="Çdo cikël prej "+num(rOn+rOff)+" sekondash";
+  $("onS").textContent=num(rOn);$("offS").textContent=num(rOff);
   $("onT").textContent="sekonda";$("offT").textContent="sekonda";
   $("cOn").textContent=num(shownOn)+" s";$("cOff").textContent=num(shownOff)+" s";
   $("fill").style.width=p+"%";
@@ -145,7 +159,7 @@ function calc(){
   }else{
     w.style.display="none";
   }
-  $("calc").textContent=(stepped?"ON rrumbullakoset në hapa prej 5 sekondash (5-10-15-20-25), maksimumi 25. "+(need>25?"Duhej "+r1(need)+" s, por kufiri është 25. ":"")+"Shpenzimi real me këtë cilësim: rreth "+num(shownOn*workDays*rate)+" ml në muaj. ":"")+"Bazuar në "+r1(workDays)+" ditë pune në muaj (52 javë ÷ 12 × "+days+" ditë). Koha totale ON në muaj: "+num(onMonth)+" sekonda.";
+  $("calc").textContent=(stepped?"ON zgjidhet "+(cf[4]>25?"nga "+cf[0]+" e lart":cf[0]+"–25")+" sekonda (hapa prej "+cf[2]+") dhe OFF "+cf[1]+"–160 sekonda (hapa prej "+cf[3]+"). Cikli del sipas shpenzimit dhe nuk është i fiksuar. "+(Math.abs(shownOn*workDays*rate-ml)/ml>0.05?"Kujdes: me këto kufij ky difuzor nuk e arrin saktë sasinë e kërkuar. ":"")+"Shpenzimi real: "+r1(shownOn*workDays*rate)+" ml në muaj nga "+r1(ml)+" ml të kërkuara. ":"")+"Bazuar në "+r1(workDays)+" ditë pune në muaj (52 javë ÷ 12 × "+days+" ditë). Koha totale ON në muaj: "+num(onMonth)+" sekonda.";
 }
 
 document.querySelectorAll("#days button").forEach(function(b){
